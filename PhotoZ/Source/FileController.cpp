@@ -89,6 +89,8 @@ int FileController::openFileByName(const char *name)
 	{
 		recControl->setTrialNo(char(0));
 		dataArray->average();
+		// validate 
+		
 		return 1;
 	}
 	else
@@ -117,7 +119,6 @@ int FileController::loadWholeFile()
 	}
 	if(NPFLAG!=1&&!loadRecControl(file))
 	{
-		file.close();
 		return 0;
 	}
 	if (NPFLAG==1&&!loadNPRecControl(file))
@@ -164,39 +165,48 @@ int FileController::loadRecControl(fstream &file)
 	if(chBuf>=1 && chBuf<=3) {
 		fl_alert("File Format is not correct! - Hexagonal data (use older version)\n");
 		return 0;
-	} else if(chBuf != 5) {
-		fl_alert("File Format is not correct!\n");
-		return 0;
+	} else if(chBuf != 5 || chBuf != '5') {
+		//fl_alert("Allowing a possibly questionable file format!\n");
+		cout << "Version number read from file: " << chBuf << "\n";
+		// return 0;
 	}
 
 	// Slice Number
 	file.read((char*)&shBuf, shSize);
 	recControl->setSliceNo(shBuf);
+	cout << "Slice Number: " << recControl->getSliceNo() << "\n";
 	// Location Number
 	file.read((char*)&shBuf, shSize);
 	recControl->setLocationNo(shBuf);
 	// Record Number
 	file.read((char*)&shBuf, shSize);
 	recControl->setRecordNo(shBuf);
+	cout << "Record Number: " << recControl->getRecordNo() << "\n";
 	// Camera Program
 	file.read((char*)&nBuf, nSize);
 	int cam_program = nBuf;
 	dc->setCameraProgram(cam_program);
+	cout << "Camera Program: " << nBuf << "\n";
 
 	// Number of Trials
 	file.read((char*)&chBuf, chSize);
 	recControl->setNumTrials(chBuf);
+	cout << "Number of Trials: " << chBuf << "\n";
+
 	// Interval between Trials
 	file.read((char*)&chBuf, chSize);
 	recControl->setIntTrials(chBuf);
+	cout << "Interval between Trials: " << chBuf << "\n";
 
 	// Acquisition Gain
 	file.read((char*)&shBuf, shSize);
 	recControl->setAcquiGain(shBuf);
+	cout << "Acquisition Gain: " << shBuf << "\n";
 
 	// Number of Points per Trace
 	file.read((char*)&nBuf,nSize);
 	dc->setNumPts(nBuf);
+	cout << "Number of Points per Trace: " << nBuf << "\n";
 
 	// Time - RecControl
 	file.read((char*)&tBuf,tSize);
@@ -244,14 +254,18 @@ int FileController::loadRecControl(fstream &file)
 		fBuf=0.614f;
 	}
 	dc->setIntPts(fBuf);
+	cout << "Interval between Samples: " << fBuf << "\n";
 
 	dapControl->setDuration();	// Set duration
 
 	// Array Dimensions
 	file.read((char*)&nBuf, nSize);
 	int raw_width = nBuf;
+	cout << "raw_width: " << nBuf << "\n";
+
 	file.read((char*)&nBuf, nSize);
 	int raw_height = nBuf;
+	cout << "raw_height: " << nBuf << "\n";
 
 	// Change Memory Size
 	if (raw_width != dataArray->raw_width() || raw_height != dataArray->raw_height())
@@ -267,10 +281,10 @@ int FileController::loadRecControl(fstream &file)
 		sp->changeNumDiodes();
 
 	// depth set at a constant 2 bytes (hopefully) otherwise there is trouble
-	file.read((char*)&nBuf, nSize);
+	//file.read((char*)&nBuf, nSize);
 	// divide and round up
-	if ((nBuf + (8-1)) / 8 != 2)
-		return 0;
+	//if ((nBuf + (8-1)) / 8 != 2)
+	//	return 0;
 //	else
 //		int test = dataArray->depth();
 	return 1;
@@ -333,9 +347,11 @@ int FileController::loadNPRecControl(fstream &file)						// reads header and dat
 int FileController::loadData(fstream &file)
 {
 	file.seekp(1024);
-	int i,j;
+	int i,j,k;
 	int shSize=sizeof(short);
 	int numDiodes = dataArray->num_raw_diodes();
+
+	cout << "num fp pts: " << dataArray->num_diodes_fp();
 
 	// RLI
 	int rliSize=shSize*numDiodes;
@@ -357,15 +373,21 @@ int FileController::loadData(fstream &file)
 
 	// Load Raw Data
 	int numPts=dc->getNumPts();
-	int dataSize=shSize*numPts;
+	int dataSize = shSize; // * numPts;
 	int numTrials=recControl->getNumTrials();
 
-	short *dataBuf = new short[numPts];
+	short *dataBuf = new short[1];
 	for (i = 0; i < numTrials; i++)
 	{
 		for (j = 0; j < dataArray->num_raw_diodes(); j++) {
-			file.read((char*) dataBuf, dataSize);
-			dataArray->assignTrialData(dataBuf, numPts, i, j);
+
+			for (k = 0; k < numPts; k++) {
+				file.read((char*)dataBuf, dataSize);
+				
+				dataArray->assignDataPoint(*dataBuf, k, i, j);
+			}
+			//cout << "read from file: " << *dataBuf << "\n";
+
 		}
 	}
 	delete [] dataBuf;
