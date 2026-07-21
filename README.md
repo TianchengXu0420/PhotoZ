@@ -1,4 +1,6 @@
 
+Update: The load-hacked-zda branch is now in active use, needed for compatibility with the [TSM-to-ZDA project](https://github.com/john-judge/TSM-to-ZDA)
+
 ## Installation (Building from Source in Debug Mode)
 Use VS Code 2017 or 2019 and see the [common install/compile issues](https://github.com/john-judge/PhotoZ_upgrades/issues/14)
 
